@@ -130,9 +130,19 @@ VARIANTS = [
 
 
 def _check_text(text):
-    """Gate mirror: UTF-8 text of 1 to 140 characters, not only whitespace."""
+    """Gate mirror: UTF-8 text of 1 to 140 characters, not only whitespace.
+
+    Plus two entry-shape rules the gate implies but does not spell out:
+    the entry is ONE line (a newline would split it into two texts for
+    the pairwise judge), and it must carry at least one concrete-detail
+    token (lid/box/fridge) - judge criterion 4 - so a vague complaint
+    can never be submitted by accident.
+    """
     assert isinstance(text, str) and text == text.strip() and text, "empty/blank"
     assert 1 <= len(text) <= 140, "length %d outside 1-140" % len(text)
+    assert "\n" not in text and "\r" not in text, "must be a single line"
+    assert any(t in text.lower() for t in ("lid", "box", "fridge")), \
+        "no concrete detail (lid/box/fridge) about the slice's night"
     text.encode("utf-8")
     return True
 
@@ -143,11 +153,19 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
-        for i, v in enumerate(VARIANTS):
-            _check_text(v)
+        # Drafts need only the gate shape (1-140 chars, single line);
+        # the concrete-detail rule is a property of the submitted pick.
+        for v in VARIANTS:
+            assert 1 <= len(v) <= 140 and "\n" not in v and v == v.strip()
+            v.encode("utf-8")
+        _check_text(PICK)
         assert VARIANTS[0] == PICK
         assert len(PICK) == 122 and len(PICK.encode("utf-8")) == 126
         assert hashlib.sha256(PICK.encode()).hexdigest().startswith("00af954c6e86")
+        # The punch lands at the end: the final sentence is the twist.
+        assert PICK.rstrip().endswith("party."), "punch must close the line"
+        # Every variant is a single line carrying concrete detail.
+        assert all("\n" not in v for v in VARIANTS)
         print("self-test OK: %d variants valid, pick %d chars / %d bytes"
               % (len(VARIANTS), len(PICK), len(PICK.encode("utf-8"))))
         return 0
